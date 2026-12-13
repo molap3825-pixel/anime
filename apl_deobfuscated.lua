@@ -1,4 +1,4 @@
--- Anime Pixel Legend [APL] auto-farm script
+-- Anime Pixel Legend [APL] auto-farm script + Status UI
 -- Luarmor v4 + Recovered and cleaned from Luraph v15.2 VM bytecodes
 
 repeat
@@ -894,6 +894,202 @@ table.insert(apl.conns, LocalPlayer.OnTeleport:Connect(function(state)
 		pcall(queue_on_teleport, "getgenv().APL_Config = getgenv().APL_Config\n" .. (env.APL_SOURCE or 'loadstring(readfile("apl_farm.lua"))()'))
 	end
 end))
+
+apl.getStatus = function()
+	local d = getData()
+	return {
+		mode = modeState.cur,
+		gems = d and d.gems or "-",
+		power = d and teamPower(d) or "-",
+	}
+end
+
+task.spawn(function()
+	local Players = game:GetService("Players")
+	local CoreGui = game:GetService("CoreGui")
+	local UserInputService = game:GetService("UserInputService")
+	local g = (getgenv and getgenv()) or _G
+
+	local parentGui = nil
+	pcall(function()
+		if gethui then
+			parentGui = gethui()
+		end
+	end)
+	if not parentGui then
+		local lp = Players.LocalPlayer
+		parentGui = (lp and lp:FindFirstChildOfClass("PlayerGui")) or CoreGui
+	end
+
+	if parentGui:FindFirstChild("APL_Status_UI") then
+		parentGui.APL_Status_UI:Destroy()
+	end
+
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "APL_Status_UI"
+	gui.ResetOnSpawn = false
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.Parent = parentGui
+
+	local frame = Instance.new("Frame")
+	frame.Size = UDim2.fromOffset(186, 86)
+	frame.Position = UDim2.new(0.02, 0, 0.25, 0)
+	frame.BackgroundColor3 = Color3.fromRGB(20, 22, 28)
+	frame.BorderSizePixel = 0
+	frame.Active = true
+	frame.Parent = gui
+
+	Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 8)
+
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Color3.fromRGB(60, 66, 80)
+	stroke.Thickness = 1
+	stroke.Parent = frame
+
+	local top = Instance.new("Frame")
+	top.Size = UDim2.new(1, 0, 0, 24)
+	top.BackgroundColor3 = Color3.fromRGB(30, 34, 44)
+	top.BorderSizePixel = 0
+	top.Parent = frame
+
+	Instance.new("UICorner", top).CornerRadius = UDim.new(0, 8)
+
+	local title = Instance.new("TextLabel")
+	title.Size = UDim2.new(1, -56, 1, 0)
+	title.Position = UDim2.fromOffset(8, 0)
+	title.BackgroundTransparency = 1
+	title.Text = "APL RUNNING"
+	title.TextColor3 = Color3.fromRGB(110, 235, 145)
+	title.TextSize = 11
+	title.Font = Enum.Font.GothamBold
+	title.TextXAlignment = Enum.TextXAlignment.Left
+	title.Parent = top
+
+	local miniBtn = Instance.new("TextButton")
+	miniBtn.Size = UDim2.fromOffset(22, 18)
+	miniBtn.Position = UDim2.new(1, -48, 0.5, -9)
+	miniBtn.BackgroundColor3 = Color3.fromRGB(48, 54, 68)
+	miniBtn.Text = "-"
+	miniBtn.TextColor3 = Color3.fromRGB(240, 240, 240)
+	miniBtn.TextSize = 12
+	miniBtn.Font = Enum.Font.GothamBold
+	miniBtn.Parent = top
+
+	local closeBtn = Instance.new("TextButton")
+	closeBtn.Size = UDim2.fromOffset(22, 18)
+	closeBtn.Position = UDim2.new(1, -24, 0.5, -9)
+	closeBtn.BackgroundColor3 = Color3.fromRGB(140, 45, 55)
+	closeBtn.Text = "X"
+	closeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	closeBtn.TextSize = 11
+	closeBtn.Font = Enum.Font.GothamBold
+	closeBtn.Parent = top
+
+	local body = Instance.new("Frame")
+	body.Size = UDim2.new(1, -12, 1, -30)
+	body.Position = UDim2.fromOffset(6, 26)
+	body.BackgroundTransparency = 1
+	body.Parent = frame
+
+	local modeLbl = Instance.new("TextLabel")
+	modeLbl.Size = UDim2.new(1, 0, 0, 16)
+	modeLbl.BackgroundTransparency = 1
+	modeLbl.Text = "Mode: -"
+	modeLbl.TextColor3 = Color3.fromRGB(225, 230, 240)
+	modeLbl.TextSize = 11
+	modeLbl.Font = Enum.Font.Gotham
+	modeLbl.TextXAlignment = Enum.TextXAlignment.Left
+	modeLbl.Parent = body
+
+	local statLbl = Instance.new("TextLabel")
+	statLbl.Size = UDim2.new(1, 0, 0, 16)
+	statLbl.Position = UDim2.fromOffset(0, 16)
+	statLbl.BackgroundTransparency = 1
+	statLbl.Text = "Gems: - | Pow: -"
+	statLbl.TextColor3 = Color3.fromRGB(175, 185, 205)
+	statLbl.TextSize = 10
+	statLbl.Font = Enum.Font.Gotham
+	statLbl.TextXAlignment = Enum.TextXAlignment.Left
+	statLbl.Parent = body
+
+	local stopBtn = Instance.new("TextButton")
+	stopBtn.Size = UDim2.new(1, 0, 0, 18)
+	stopBtn.Position = UDim2.fromOffset(0, 34)
+	stopBtn.BackgroundColor3 = Color3.fromRGB(170, 65, 65)
+	stopBtn.Text = "Stop Script"
+	stopBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	stopBtn.TextSize = 10
+	stopBtn.Font = Enum.Font.GothamBold
+	stopBtn.Parent = body
+
+	local dragging, dragStart, startPos = false, nil, nil
+	top.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = true
+			dragStart = input.Position
+			startPos = frame.Position
+			input.Changed:Connect(function()
+				if input.UserInputState == Enum.UserInputState.End then
+					dragging = false
+				end
+			end)
+		end
+	end)
+
+	UserInputService.InputChanged:Connect(function(input)
+		if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+			local delta = input.Position - dragStart
+			frame.Position = UDim2.new(
+				startPos.X.Scale,
+				startPos.X.Offset + delta.X,
+				startPos.Y.Scale,
+				startPos.Y.Offset + delta.Y
+			)
+		end
+	end)
+
+	local minimized = false
+	miniBtn.MouseButton1Click:Connect(function()
+		minimized = not minimized
+		body.Visible = not minimized
+		frame.Size = minimized and UDim2.fromOffset(186, 24) or UDim2.fromOffset(186, 86)
+		miniBtn.Text = minimized and "+" or "-"
+	end)
+
+	closeBtn.MouseButton1Click:Connect(function()
+		gui:Destroy()
+	end)
+
+	stopBtn.MouseButton1Click:Connect(function()
+		if g.APL then
+			if g.APL.stop then
+				pcall(g.APL.stop)
+			end
+			g.APL.alive = false
+		end
+		title.Text = "APL STOPPED"
+		title.TextColor3 = Color3.fromRGB(255, 110, 110)
+		modeLbl.Text = "Mode: stopped"
+		stopBtn.Text = "Stopped"
+		stopBtn.BackgroundColor3 = Color3.fromRGB(80, 85, 95)
+	end)
+
+	while gui.Parent do
+		local alive = g.APL and g.APL.alive
+		if alive then
+			title.Text = "APL RUNNING"
+			title.TextColor3 = Color3.fromRGB(110, 235, 145)
+			local st = (g.APL.getStatus and g.APL.getStatus()) or {}
+			modeLbl.Text = "Mode: " .. tostring(st.mode or "-")
+			statLbl.Text = string.format("Gems: %s | Pow: %s", tostring(st.gems or "-"), tostring(st.power or "-"))
+		else
+			title.Text = "APL STOPPED"
+			title.TextColor3 = Color3.fromRGB(255, 110, 110)
+			modeLbl.Text = "Mode: stopped"
+		end
+		task.wait(1)
+	end
+end)
 
 log("started  (team power " .. tostring(teamPower(getData() or {})) .. ")")
 redeemCodes()
